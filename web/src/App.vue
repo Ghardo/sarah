@@ -26,10 +26,13 @@ window.addEventListener('hashchange', onHash)
 // --- Devices and options ---
 
 const version = ref('')
-const devices = ref<Device[]>([])
+const device = ref(load('device', ''))
+// The remembered scanner is shown and used right away; the slow SANE search
+// only checks in the background whether it is still there.
+const remembered = load<Device | null>('deviceInfo', null)
+const devices = ref<Device[]>(remembered && remembered.Name === device.value ? [remembered] : [])
 const devicesLoading = ref(false)
 const devicesError = ref('')
-const device = ref(load('device', ''))
 
 const options = ref<SaneOption[]>([])
 const optionsLoading = ref(false)
@@ -39,8 +42,12 @@ async function refreshDevices() {
   devicesLoading.value = true
   devicesError.value = ''
   try {
-    devices.value = await api.devices()
-    if (!devices.value.some((d) => d.Name === device.value)) device.value = devices.value[0]?.Name ?? ''
+    const found = await api.devices()
+    const gone = !!device.value && !found.some((d) => d.Name === device.value)
+    if (gone) toast(t('toast.deviceGone', { device: deviceLabel(device.value) }), 'error')
+    devices.value = found
+    if (!found.some((d) => d.Name === device.value)) device.value = found[0]?.Name ?? ''
+    rememberDevice()
   } catch (e) {
     devicesError.value = errorMessage(e)
   } finally {
@@ -53,7 +60,9 @@ async function refreshOptions(force = false) {
   const current = device.value
   const req = ++optionsRequest
   optionsError.value = ''
-  if (!current) {
+  // Only a scanner that is remembered with its details or was found by the
+  // search; a bare name from older versions waits for the search.
+  if (!current || !devices.value.some((d) => d.Name === current)) {
     options.value = []
     return
   }
@@ -71,8 +80,18 @@ async function refreshOptions(force = false) {
   }
 }
 
+function deviceLabel(name: string): string {
+  const d = devices.value.find((x) => x.Name === name)
+  return d ? `${d.Vendor} ${d.Model}`.trim() || name : name
+}
+
+function rememberDevice() {
+  save('deviceInfo', devices.value.find((d) => d.Name === device.value) ?? null)
+}
+
 watch(device, (d) => {
   save('device', d)
+  rememberDevice()
   refreshOptions()
 })
 
@@ -109,8 +128,12 @@ const offs = [
 onMounted(async () => {
   connectEvents()
   api.version().then((v) => (version.value = v.version)).catch(() => {})
-  await refreshDevices()
+  // Options of the remembered scanner load at once; refreshDevices switches
+  // the scanner (and so reloads the options) only if it is gone.
   refreshOptions()
+  // the scanner may only be confirmed now (same name, so the watch does not fire);
+  // loadOptions caches per device, a second call costs nothing
+  refreshDevices().then(() => refreshOptions())
 })
 onBeforeUnmount(() => {
   window.removeEventListener('hashchange', onHash)

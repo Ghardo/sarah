@@ -17,6 +17,7 @@
     "devicesError": "Scanner konnten nicht abgefragt werden: {error}"
   },
   "toast": {
+    "deviceGone": "Scanner „{device}“ nicht mehr gefunden.",
     "buttonNoWatcher": "Taste „{button}“ gedrückt – dafür ist kein Watcher eingerichtet.",
     "buttonScan": "Taste „{button}“ gedrückt – Scan startet …",
     "scanDone": "Scan fertig: {file}",

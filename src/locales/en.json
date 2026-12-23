@@ -17,6 +17,7 @@
     "devicesError": "Could not query scanners: {error}"
   },
   "toast": {
+    "deviceGone": "Scanner “{device}” is no longer found.",
     "buttonNoWatcher": "Button “{button}” pressed – no watcher is set up for it.",
     "buttonScan": "Button “{button}” pressed – starting scan …",
     "scanDone": "Scan finished: {file}",
